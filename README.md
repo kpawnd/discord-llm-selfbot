@@ -1,44 +1,45 @@
 # Discord AI Self-Bot
 
-> **⚠️ Against Discord ToS**
-> Self-bots violate [Discord's Terms of Service](https://discord.com/terms). Using this can result in your account being permanently banned. This project was built purely as a learning exercise — to explore the Discord API and local LLM integration. Use it at your own risk.
+> **⚠️ This violates Discord's ToS.**
+> Running a self-bot can get your account permanently banned. I built this as a personal project to learn — not something I'd recommend running on an account you care about.
 
 ---
 
-A Discord self-bot that runs a local LLM (via [Ollama](https://ollama.com)) on your own account, responding to messages as a configurable human persona. Built to learn how Discord's gateway, user tokens, and conversational AI fit together.
+I wanted to see if I could make a Discord account that responds like a real person using a local LLM. No cloud APIs, no subscriptions — just Ollama running on my machine. The bot holds conversations, remembers things people tell it, and (mostly) doesn't blow its cover.
 
-## What I learned
+It's janky in places. The persona bleeds through sometimes. But it was a genuinely fun thing to build and I learned a lot about how Discord actually works under the hood, how to wrangle LLM outputs into something believable, and how fragile "prompt injection guardrails" really are when someone's determined to break them.
 
-- How Discord's gateway works at the user-account level (vs bot accounts)
-- Token storage in Chromium-based apps — DPAPI encryption and AES-256-GCM decryption
-- Streaming LLM inference with Ollama's API
-- Building a persistent memory system around per-user profile extraction
-- Prompt engineering: guardrails, injection prevention, few-shot examples, persona consistency
-- Asyncio patterns: per-channel locks, background tasks, rate limiting
+## What I picked up along the way
 
-## Features
+- How Discord's gateway works at the user-account level and why it's different from bot accounts
+- How Discord stores tokens on Windows — Chromium's DPAPI + AES-256-GCM encryption stack
+- Streaming LLM responses token by token via Ollama's API
+- Building a lightweight memory system that extracts facts from conversations and builds per-user profiles over time
+- Prompt engineering: guardrails, injection prevention, few-shot examples, keeping a persona consistent across a long conversation
+- Asyncio patterns that actually matter in practice — per-channel locks, background tasks, cooldowns, rate limiting
 
-- **LLM-powered responses** — streams replies from a local Ollama model in real time
-- **Configurable persona** — name, age, backstory, speaking style, interests, all in `config.json`
-- **Per-user profiles** — automatically extracts facts from conversations and builds a memory of each person
-- **Conversation history** — maintains context per channel (last 40 messages)
-- **Prompt injection guardrails** — regex-based input sanitisation + output filtering
-- **Slowmode awareness** — respects channel slowmode delays
-- **Auto-messaging** — randomly starts conversations in active channels on a configurable interval
-- **Owner commands** — `!llm on/off`, `!llm clear`, `!llm model <name>`, `!llm profile @user`, `!llm reload`, `!llm converse`
-- **Token auto-extraction** — `setup.py` pulls your token straight from Discord's local storage on Windows
+## What it does
+
+- Responds to messages in configured channels as a custom persona you define in `config.json`
+- Streams replies from a local Ollama model — no data leaves your machine
+- Builds a profile on each person it talks to: what they study, their vibe, topics that came up
+- Maintains conversation context per channel (last 40 messages)
+- Catches prompt injection attempts before they reach the model
+- Respects slowmode, handles rate limits, won't talk over itself
+- Randomly starts conversations unprompted if you want it to feel more alive
+- Owner-only commands to toggle it on/off, swap models, clear history, inspect profiles
 
 ## Requirements
 
 - Python 3.10+
 - [Ollama](https://ollama.com) running locally
-- A model pulled in Ollama — recommended: `qwen2.5:7b`
+- A model — I used `qwen2.5:7b`, it hallucinates a lot less than the smaller ones
 
 ```
 ollama pull qwen2.5:7b
 ```
 
-## Setup
+## Getting started
 
 ```
 git clone <repo>
@@ -46,11 +47,17 @@ cd selfbot
 python setup.py
 ```
 
-`setup.py` installs dependencies, extracts your Discord token automatically (Windows), and writes `config.json`. If auto-extraction fails, it walks you through grabbing the token from DevTools manually.
+`setup.py` handles everything — installs dependencies, pulls your Discord token straight from local storage on Windows (DPAPI-decrypted), and writes `config.json`. If that fails it walks you through the manual DevTools method.
 
-## Configuration
+Then just:
 
-Copy `config.example.json` to `config.json` and edit:
+```
+python main.py
+```
+
+## Config
+
+Copy `config.example.json` → `config.json` and fill it in:
 
 ```json
 {
@@ -81,30 +88,22 @@ Copy `config.example.json` to `config.json` and edit:
 }
 ```
 
-- `active_channels` — list of channel IDs to monitor. Empty list = all channels.
-- `auto_message.enabled` — whether Alex randomly starts conversations unprompted.
-- `auto_message.min_interval` / `max_interval` — seconds between auto-messages (default 30min–2hr).
+`active_channels` is a list of channel IDs to monitor. Leave it empty to respond everywhere. `auto_message` controls whether the bot randomly drops messages unprompted — off by default.
 
-## Running
+## Commands
 
-```
-python main.py
-```
+Hidden, self-deleting, only work from the account running the bot.
 
-## Owner Commands
-
-All commands are hidden and self-delete. Only visible to the account running the bot.
-
-| Command | Description |
+| Command | What it does |
 |---|---|
-| `!llm` | Show current status (model, profile count, history count) |
-| `!llm on` / `!llm off` | Enable or disable responses |
-| `!llm clear` | Clear conversation history for the current channel |
-| `!llm model <name>` | Switch Ollama model on the fly |
-| `!llm profile @user` | Print the stored profile for a user to console |
-| `!llm reload` | Reload `config.json` without restarting |
-| `!llm converse` | Immediately trigger an auto-message in the current channel |
+| `!llm` | Print status to console |
+| `!llm on` / `!llm off` | Toggle responses |
+| `!llm clear` | Wipe conversation history for this channel |
+| `!llm model <name>` | Hot-swap the Ollama model |
+| `!llm profile @user` | Dump what the bot knows about someone |
+| `!llm reload` | Reload config without restarting |
+| `!llm converse` | Fire an unprompted message right now |
 
 ## Disclaimer
 
-This project is for educational purposes only. It is not intended for use in harassing, deceiving, or manipulating other users. The author takes no responsibility for how this software is used.
+Built to learn, not to harass anyone. Don't be weird with it.
