@@ -1,0 +1,9 @@
+config.json
+profiles.json
+archives/
+.claude/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
